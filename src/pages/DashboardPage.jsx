@@ -1,0 +1,73 @@
+import { Link } from 'react-router-dom';
+import { api } from '../api/index.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useAsync } from '../hooks/useAsync.js';
+import { TYPE_META, TYPES } from '../lib/meta.js';
+import { Badge, ErrorBox, Loading } from '../components/ui.jsx';
+
+function lastVisited() {
+  try {
+    return JSON.parse(localStorage.getItem('ip.last'));
+  } catch {
+    return null;
+  }
+}
+
+export default function DashboardPage() {
+  const { user } = useAuth();
+  const { data, error, loading, reload } = useAsync(() => api.tracks(), []);
+
+  if (loading) return <Loading label="Loading your tracks..." />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
+
+  const { tracks } = data;
+  const totals = TYPES.reduce(
+    (sum, type) => ({ ...sum, [type]: tracks.reduce((n, t) => n + (t.questions.byType[type] ?? 0), 0) }),
+    {}
+  );
+  const last = lastVisited();
+
+  return (
+    <div>
+      <section className="hero">
+        <p className="eyebrow">Hi {user?.name?.split(' ')[0]}</p>
+        <h1>
+          Practice <span className="gradient">by typing it yourself</span>
+        </h1>
+        <p className="muted">Pick a way to practice, or open a track below.</p>
+        {last && (
+          <Link className="btn primary" to={last.path}>
+            Continue: {last.title}
+          </Link>
+        )}
+      </section>
+
+      <h2 className="section-title">Practice by type</h2>
+      <div className="tiles">
+        {TYPES.map((type) => (
+          <Link key={type} to={`/practice/${type}`} className="tile">
+            <span className="tile-icon" aria-hidden="true">
+              {TYPE_META[type].icon}
+            </span>
+            <strong>{TYPE_META[type].label}</strong>
+            <span className="muted">{TYPE_META[type].blurb}</span>
+            <Badge>{totals[type]} questions</Badge>
+          </Link>
+        ))}
+      </div>
+
+      <h2 className="section-title">Study tracks</h2>
+      <div className="grid">
+        {tracks.map((track) => (
+          <Link key={track.id} to={`/track/${track.slug}`} className="card link">
+            <h3>{track.title}</h3>
+            <p className="muted">{track.description}</p>
+            <p>
+              <Badge>{track.questions.total} questions</Badge> <Badge>{track.topicCount} topics</Badge>
+            </p>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}

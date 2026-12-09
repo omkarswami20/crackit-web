@@ -1,0 +1,287 @@
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { api } from '../api/index.js';
+import { useAsync } from '../hooks/useAsync.js';
+import { runTests } from '../hooks/runTests.js';
+import { Markdown } from '../lib/markdown.jsx';
+import { TYPE_META } from '../lib/meta.js';
+import { Badge, ErrorBox, Loading } from '../components/ui.jsx';
+import TestResults from '../components/TestResults.jsx';
+
+// The editor is large, so it loads only when a coding question is opened.
+const CodeEditor = lazy(() => import('../components/CodeEditor.jsx'));
+
+const show = (value) => JSON.stringify(value);
+
+// ---------- theory (flashcard and concept) ----------
+
+function TheoryQuestion({ q }) {
+  const [answer, setAnswer] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function reveal() {
+    setBusy(true);
+    setError(null);
+    try {
+      setAnswer(await api.answer(q.id));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      {!answer && (
+        <>
+          <p className="muted">Try to answer out loud first, then check.</p>
+          <button className="btn primary" onClick={reveal} disabled={busy}>
+            {busy ? 'Loading...' : 'Show answer'}
+          </button>
+        </>
+      )}
+      {error && <ErrorBox error={error} onRetry={reveal} />}
+      {answer && (
+        <div className="answer">
+          <p className="short">{answer.shortAnswer}</p>
+          {answer.answer && (
+            <>
+              <h3>{q.type === 'flashcard' ? 'What it means' : 'Explanation'}</h3>
+              <Markdown text={answer.answer} />
+            </>
+          )}
+          {answer.example && (
+            <>
+              <h3>Example</h3>
+              {q.type === 'concept' ? <pre>{answer.example}</pre> : <Markdown text={answer.example} />}
+            </>
+          )}
+          {answer.useCase && (
+            <>
+              <h3>Real use case</h3>
+              <Markdown text={answer.useCase} />
+            </>
+          )}
+          {answer.followUp && (
+            <>
+              <h3>Common follow-up</h3>
+              <Markdown text={answer.followUp} />
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- coding ----------
+
+function CodingQuestion({ q }) {
+  const draftKey = `ip.draft.${q.id}`;
+  const [code, setCode] = useState(() => localStorage.getItem(draftKey) ?? q.starterCode);
+  const [outcome, setOutcome] = useState(null);
+  const [running, setRunning] = useState(false);
+  const [hints, setHints] = useState([]);
+  const [solution, setSolution] = useState(null);
+  const [notice, setNotice] = useState('');
+  const codeRef = useRef(code);
+  codeRef.current = code;
+
+  const onChange = useCallback(
+    (value) => {
+      setCode(value);
+      localStorage.setItem(draftKey, value);
+    },
+    [draftKey]
+  );
+
+  const run = useCallback(async () => {
+    setRunning(true);
+    setOutcome(await runTests({ code: codeRef.current, functionName: q.functionName, tests: q.testCases }));
+    setRunning(false);
+  }, [q]);
+
+  async function nextHint() {
+    setNotice('');
+    try {
+      const h = await api.hint(q.id, hints.length + 1);
+      setHints((list) => [...list, h]);
+    } catch (e) {
+      setNotice(e.message);
+    }
+  }
+
+  async function showSolution() {
+    if (!window.confirm('Try it yourself first. Show the solution now?')) return;
+    setNotice('');
+    try {
+      setSolution(await api.answer(q.id));
+    } catch (e) {
+      setNotice(e.message);
+    }
+  }
+
+  function reset() {
+    if (!window.confirm('Replace your code with the starter code?')) return;
+    localStorage.removeItem(draftKey);
+    setCode(q.starterCode);
+  }
+
+  return (
+    <div className="split">
+      <section className="panel">
+        <h3>Constraints</h3>
+        <Markdown text={q.constraints} />
+        <h3>Visible test cases</h3>
+        <ul className="tests plain">
+          {q.testCases.map((t, i) => (
+            <li key={i}>
+              <code>
+                {q.functionName}({t.input.map(show).join(', ')})
+              </code>{' '}
+              &rarr; <code>{show(t.expected)}</code>
+            </li>
+          ))}
+        </ul>
+        {q.hiddenTestCaseCount > 0 && (
+          <p className="muted small">{q.hiddenTestCaseCount} more hidden tests will be checked once server-side grading is added.</p>
+        )}
+      </section>
+
+      <section className="panel">
+        <h3>Your code</h3>
+        <Suspense fallback={<Loading label="Loading editor..." />}>
+          <CodeEditor value={code} onChange={onChange} onRun={run} />
+        </Suspense>
+        <div className="row">
+          <button className="btn primary" onClick={run} disabled={running}>
+            {running ? 'Running...' : 'Run tests'}
+          </button>
+          <button className="btn" onClick={nextHint} disabled={hints.length >= q.hintCount}>
+            Hint ({hints.length}/{q.hintCount})
+          </button>
+          <button className="btn" onClick={reset}>
+            Reset
+          </button>
+          <button className="btn ghost" onClick={showSolution} disabled={Boolean(solution)}>
+            Show solution
+          </button>
+        </div>
+        <p className="muted small">Tip: Ctrl + Enter (or Cmd + Enter) runs the tests.</p>
+        {notice && <p className="error-text">{notice}</p>}
+
+        <TestResults outcome={outcome} functionName={q.functionName} />
+
+        {hints.map((h) => (
+          <div className="hint" key={h.number}>
+            <strong>
+              Hint {h.number}/{h.total}:
+            </strong>{' '}
+            {h.hint}
+          </div>
+        ))}
+
+        {solution && (
+          <div className="answer">
+            <h3>Approach</h3>
+            <p>{solution.approach}</p>
+            <h3>Solution</h3>
+            <pre>{solution.solutionCode}</pre>
+            <h3>Explanation</h3>
+            <p>{solution.explanation}</p>
+            <p>
+              <Badge>Time {solution.timeComplexity}</Badge> <Badge>Space {solution.spaceComplexity}</Badge>
+            </p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+// ---------- page ----------
+
+export default function QuestionPage() {
+  const { id } = useParams();
+  const [search] = useSearchParams();
+  const scope = Object.fromEntries(search.entries());
+  const scopeKey = search.toString();
+
+  const question = useAsync(() => api.question(id), [id]);
+  const neighbours = useAsync(
+    async () => {
+      const { items } = await api.questions({ ...scope, limit: 100 });
+      const index = items.findIndex((item) => item.id === id);
+      return {
+        prev: items[index - 1]?.id,
+        next: items[index + 1]?.id,
+        position: index + 1,
+        total: items.length,
+      };
+    },
+    [id, scopeKey]
+  );
+
+  // Remember the last question for the dashboard's "Continue" button.
+  useEffect(() => {
+    if (question.data) {
+      localStorage.setItem(
+        'ip.last',
+        JSON.stringify({ title: question.data.question.title, path: `/question/${id}?${scopeKey}` })
+      );
+    }
+  }, [question.data, id, scopeKey]);
+
+  if (question.loading) return <Loading />;
+  if (question.error) return <ErrorBox error={question.error} onRetry={question.reload} />;
+
+  const q = question.data.question;
+  const nav = neighbours.data;
+  const to = (target) => `/question/${target}?${scopeKey}`;
+  const backTo = scope.topic ? `/track/${scope.track}/${scope.topic}` : scope.type ? `/practice/${scope.type}` : '/';
+
+  return (
+    <div>
+      <p className="crumbs">
+        <Link to={backTo}>&larr; Back to list</Link>
+        {nav && nav.position > 0 && (
+          <span className="muted">
+            {' '}
+            · {nav.position} of {nav.total}
+          </span>
+        )}
+      </p>
+
+      <div className="card">
+        <p>
+          <Badge>{TYPE_META[q.type]?.label ?? q.type}</Badge> <Badge tone={q.difficulty}>{q.difficulty}</Badge>
+        </p>
+        <h1>{q.title}</h1>
+        <Markdown text={q.prompt} />
+      </div>
+
+      <div key={q.id} className="question-body">
+        {q.type === 'coding' ? <CodingQuestion q={q} /> : <TheoryQuestion q={q} />}
+      </div>
+
+      <div className="pager">
+        {nav?.prev ? (
+          <Link className="btn" to={to(nav.prev)}>
+            &larr; Previous
+          </Link>
+        ) : (
+          <span />
+        )}
+        {nav?.next ? (
+          <Link className="btn primary" to={to(nav.next)}>
+            Next &rarr;
+          </Link>
+        ) : (
+          <span />
+        )}
+      </div>
+    </div>
+  );
+}

@@ -154,3 +154,7 @@ input { width: 100%; background: var(--bg); color: var(--text); border: 1px soli
   .qlist a { flex-direction: column; align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.rate { margin-top: 1rem; padding-top: 0.8rem; border-top: 1px solid var(--border); }
+.bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 0.5rem; }
+.bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }

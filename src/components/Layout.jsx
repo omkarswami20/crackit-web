@@ -38,6 +38,7 @@ export default function Layout() {
             <NavLink to="/" end>
               Home
             </NavLink>
+            <NavLink to="/today">Today</NavLink>
             {TYPES.map((type) => (
               <NavLink key={type} to={`/practice/${type}`}>
                 {TYPE_META[type].label}

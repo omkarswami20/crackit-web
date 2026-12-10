@@ -22,4 +22,9 @@ export const api = {
   question: (id) => client.request(`/api/v1/questions/${id}`),
   hint: (id, n) => client.request(`/api/v1/questions/${id}/hints/${n}`),
   answer: (id) => client.request(`/api/v1/questions/${id}/answer`),
+  review: (id, rating) => client.request(`/api/v1/questions/${id}/review`, { method: 'POST', body: { rating } }),
+  submit: (id, code) => client.request(`/api/v1/questions/${id}/submit`, { method: 'POST', body: { code } }),
+  progressSummary: () => client.request('/api/v1/progress/summary'),
+  progressStatuses: () => client.request('/api/v1/progress/statuses'),
+  dailyPlan: () => client.request('/api/v1/progress/daily-plan'),
 };

@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import TrackPage from './pages/TrackPage.jsx';
 import { PracticePage, TopicPage } from './pages/ListPages.jsx';
 import QuestionPage from './pages/QuestionPage.jsx';
+import TodayPage from './pages/TodayPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 // Sends logged-out visitors to the login page.
@@ -32,6 +33,7 @@ export default function App() {
               }
             >
               <Route index element={<DashboardPage />} />
+              <Route path="today" element={<TodayPage />} />
               <Route path="track/:slug" element={<TrackPage />} />
               <Route path="track/:slug/:topic" element={<TopicPage />} />
               <Route path="practice/:type" element={<PracticePage />} />

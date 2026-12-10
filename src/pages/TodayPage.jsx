@@ -1,0 +1,53 @@
+import { Link } from 'react-router-dom';
+import { api } from '../api/index.js';
+import { useAsync } from '../hooks/useAsync.js';
+import { Badge, Empty, ErrorBox, Loading } from '../components/ui.jsx';
+
+function Item({ q }) {
+  return (
+    <li>
+      <Link to={`/question/${q.id}`}>
+        <span className="qtitle">{q.title}</span>
+        <span className="qmeta">
+          <Badge>{q.track}</Badge>
+          <Badge tone={q.difficulty}>{q.difficulty}</Badge>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+// The daily plan: reviews that are due, then a few new questions.
+export default function TodayPage() {
+  const { data, error, loading, reload } = useAsync(() => api.dailyPlan(), []);
+  if (loading) return <Loading label="Building your plan..." />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
+
+  const { reviews, newItems, streak } = data;
+  return (
+    <div>
+      <section className="hero">
+        <p className="eyebrow">Today</p>
+        <h1>Your daily plan</h1>
+        <p className="muted">
+          Streak: <strong>{streak.current}</strong> day{streak.current === 1 ? '' : 's'} · longest {streak.longest}
+          {streak.activeToday ? ' · done something today' : ' · practise once today to keep it going'}
+        </p>
+      </section>
+
+      <h2 className="section-title">Review ({reviews.length})</h2>
+      {reviews.length === 0 ? (
+        <Empty>Nothing due. New cards you rate will come back here on schedule.</Empty>
+      ) : (
+        <ul className="qlist">{reviews.map((q) => <Item key={q.id} q={q} />)}</ul>
+      )}
+
+      <h2 className="section-title">New today ({newItems.length})</h2>
+      {newItems.length === 0 ? (
+        <Empty>You have opened every question. Great work.</Empty>
+      ) : (
+        <ul className="qlist">{newItems.map((q) => <Item key={q.id} q={q} />)}</ul>
+      )}
+    </div>
+  );
+}

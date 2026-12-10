@@ -15,6 +15,49 @@ const show = (value) => JSON.stringify(value);
 
 // ---------- theory (flashcard and concept) ----------
 
+const RATINGS = [
+  ['again', 'Again', 'I did not know it'],
+  ['hard', 'Hard', 'I knew part of it'],
+  ['good', 'Good', 'I knew it'],
+  ['easy', 'Easy', 'Instant'],
+];
+
+// After the answer is shown, the user rates how well they knew it. The server schedules the next review.
+function RateRecall({ id }) {
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+
+  async function rate(rating) {
+    setError(null);
+    try {
+      setResult(await api.review(id, rating));
+    } catch (e) {
+      setError(e);
+    }
+  }
+
+  if (result) {
+    return (
+      <p className="result pass" role="status">
+        Saved. {result.intervalDays === 0 ? 'You will see this again today.' : `Next review in ${result.intervalDays} day${result.intervalDays === 1 ? '' : 's'}.`}
+      </p>
+    );
+  }
+  return (
+    <div className="rate">
+      <h3>How well did you know it?</h3>
+      <div className="row">
+        {RATINGS.map(([value, label, hint]) => (
+          <button key={value} className="btn" title={hint} onClick={() => rate(value)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {error && <p className="error-text">{error.message}</p>}
+    </div>
+  );
+}
+
 function TheoryQuestion({ q }) {
   const [answer, setAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +113,7 @@ function TheoryQuestion({ q }) {
               <Markdown text={answer.followUp} />
             </>
           )}
+          <RateRecall id={q.id} />
         </div>
       )}
     </div>
@@ -83,6 +127,8 @@ function CodingQuestion({ q }) {
   const [code, setCode] = useState(() => localStorage.getItem(draftKey) ?? q.starterCode);
   const [outcome, setOutcome] = useState(null);
   const [running, setRunning] = useState(false);
+  const [graded, setGraded] = useState(null);
+  const [grading, setGrading] = useState(false);
   const [hints, setHints] = useState([]);
   const [solution, setSolution] = useState(null);
   const [notice, setNotice] = useState('');
@@ -102,6 +148,19 @@ function CodingQuestion({ q }) {
     setOutcome(await runTests({ code: codeRef.current, functionName: q.functionName, tests: q.testCases }));
     setRunning(false);
   }, [q]);
+
+  // Server-side grading runs every test, including the hidden ones.
+  async function submit() {
+    setGrading(true);
+    setNotice('');
+    try {
+      setGraded(await api.submit(q.id, codeRef.current));
+    } catch (e) {
+      setNotice(e.message);
+    } finally {
+      setGrading(false);
+    }
+  }
 
   async function nextHint() {
     setNotice('');
@@ -146,7 +205,7 @@ function CodingQuestion({ q }) {
           ))}
         </ul>
         {q.hiddenTestCaseCount > 0 && (
-          <p className="muted small">{q.hiddenTestCaseCount} more hidden tests will be checked once server-side grading is added.</p>
+          <p className="muted small">{q.hiddenTestCaseCount} more hidden tests are checked when you press Submit.</p>
         )}
       </section>
 
@@ -158,6 +217,9 @@ function CodingQuestion({ q }) {
         <div className="row">
           <button className="btn primary" onClick={run} disabled={running}>
             {running ? 'Running...' : 'Run tests'}
+          </button>
+          <button className="btn primary" onClick={submit} disabled={grading}>
+            {grading ? 'Grading...' : 'Submit'}
           </button>
           <button className="btn" onClick={nextHint} disabled={hints.length >= q.hintCount}>
             Hint ({hints.length}/{q.hintCount})
@@ -173,6 +235,16 @@ function CodingQuestion({ q }) {
         {notice && <p className="error-text">{notice}</p>}
 
         <TestResults outcome={outcome} functionName={q.functionName} />
+
+        {graded && (
+          <div className={`result ${graded.passed ? 'pass' : 'fail'}`} role="status">
+            {graded.error
+              ? graded.error
+              : graded.passed
+                ? `Accepted. All ${graded.total} tests passed (including hidden). Marked as solved.`
+                : `${graded.passedCount} of ${graded.total} tests passed (hidden tests included). Keep going.`}
+          </div>
+        )}
 
         {hints.map((h) => (
           <div className="hint" key={h.number}>

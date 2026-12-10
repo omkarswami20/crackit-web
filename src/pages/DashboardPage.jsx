@@ -15,12 +15,16 @@ function lastVisited() {
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { data, error, loading, reload } = useAsync(() => api.tracks(), []);
+  const { data, error, loading, reload } = useAsync(async () => {
+    const [tracks, progress] = await Promise.all([api.tracks(), api.progressSummary().catch(() => null)]);
+    return { ...tracks, progress };
+  }, []);
 
   if (loading) return <Loading label="Loading your tracks..." />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
 
-  const { tracks } = data;
+  const { tracks, progress } = data;
+  const doneBySlug = Object.fromEntries((progress?.tracks ?? []).map((t) => [t.slug, t.done]));
   const totals = TYPES.reduce(
     (sum, type) => ({ ...sum, [type]: tracks.reduce((n, t) => n + (t.questions.byType[type] ?? 0), 0) }),
     {}
@@ -35,6 +39,14 @@ export default function DashboardPage() {
           Practice <span className="gradient">by typing it yourself</span>
         </h1>
         <p className="muted">Pick a way to practice, or open a track below.</p>
+        {progress && (
+          <p>
+            <Badge>Streak {progress.streak.current} days</Badge> <Badge>{progress.totals.done} solved or mastered</Badge>{' '}
+            <Link to="/today">
+              <Badge>{progress.dueToday} due today</Badge>
+            </Link>
+          </p>
+        )}
         {last && (
           <Link className="btn primary" to={last.path}>
             Continue: {last.title}
@@ -65,6 +77,9 @@ export default function DashboardPage() {
             <p>
               <Badge>{track.questions.total} questions</Badge> <Badge>{track.topicCount} topics</Badge>
             </p>
+            <div className="bar" aria-label="Progress">
+              <span style={{ width: `${Math.round(((doneBySlug[track.slug] ?? 0) / Math.max(track.questions.total, 1)) * 100)}%` }} />
+            </div>
           </Link>
         ))}
       </div>

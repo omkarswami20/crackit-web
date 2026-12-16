@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import { api } from '../api/index.js';
-import { useAsync } from '../hooks/useAsync.js';
+import { useGetDailyPlanQuery } from '../api/apiSlice.js';
 import { Badge, Empty, ErrorBox, Loading } from '../components/ui.jsx';
 
 function Item({ q }) {
@@ -19,9 +18,10 @@ function Item({ q }) {
 
 // The daily plan: reviews that are due, then a few new questions.
 export default function TodayPage() {
-  const { data, error, loading, reload } = useAsync(() => api.dailyPlan(), []);
-  if (loading) return <Loading label="Building your plan..." />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  // Always refetch on open: the plan changes through the day and after every review.
+  const { data, error, isLoading, refetch } = useGetDailyPlanQuery(undefined, { refetchOnMountOrArgChange: true });
+  if (isLoading) return <Loading label="Building your plan..." />;
+  if (error) return <ErrorBox error={error} onRetry={refetch} />;
 
   const { reviews, newItems, streak } = data;
   return (

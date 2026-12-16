@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/index.js';
+import { useGetQuestionsQuery } from '../api/apiSlice.js';
 import { DIFFICULTIES, TYPE_META, TYPES } from '../lib/meta.js';
 import { Badge, Empty, ErrorBox, Loading } from './ui.jsx';
 
@@ -11,38 +11,33 @@ const PAGE = 30;
 export default function QuestionList({ scope, allowTypeFilter = false }) {
   const [type, setType] = useState(scope.type ?? '');
   const [difficulty, setDifficulty] = useState('');
-  const [state, setState] = useState({ items: [], total: 0, loading: true, error: null });
-  const requestId = useRef(0);
-
   const filters = { ...scope, ...(type && { type }), ...(difficulty && { difficulty }) };
   const key = JSON.stringify(filters);
 
-  function load(offset) {
-    const id = ++requestId.current; // ignore responses that arrive after a newer request started
-    setState((s) => ({ ...s, loading: true, error: null, ...(offset === 0 && { items: [] }) }));
-    api
-      .questions({ ...filters, limit: PAGE, offset })
-      .then((data) => {
-        if (id !== requestId.current) return;
-        setState((s) => ({
-          items: offset === 0 ? data.items : [...s.items, ...data.items],
-          total: data.total,
-          loading: false,
-          error: null,
-        }));
-      })
-      .catch((error) => {
-        if (id === requestId.current) setState((s) => ({ ...s, loading: false, error }));
-      });
-  }
+  // "Load more" pages. The offset belongs to one filter set: a new filter set starts again at 0.
+  const [pager, setPager] = useState({ key, offset: 0 });
+  const offset = pager.key === key ? pager.offset : 0;
 
+  // currentData is the response for THESE filters and offset only, so a slow old response never shows up.
+  const { currentData, isFetching, error, refetch } = useGetQuestionsQuery({ ...filters, limit: PAGE, offset });
+
+  // The loaded pages, tagged with the filters they belong to.
+  const [loaded, setLoaded] = useState({ key, items: [], total: 0 });
   useEffect(() => {
-    load(0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+    if (!currentData) return;
+    setLoaded((prev) => {
+      const base = offset === 0 || prev.key !== key ? [] : prev.items;
+      const seen = new Set(base.map((q) => q.id));
+      return { key, total: currentData.total, items: [...base, ...currentData.items.filter((q) => !seen.has(q.id))] };
+    });
+  }, [currentData, offset, key]);
 
   const context = new URLSearchParams(filters).toString();
-  const { items, total, loading, error } = state;
+  // The first page comes straight from the response (no empty flash on a cache hit); later pages come from `loaded`.
+  const firstPage = offset === 0 ? currentData : undefined;
+  const items = firstPage ? firstPage.items : loaded.key === key ? loaded.items : [];
+  const total = firstPage ? firstPage.total : loaded.key === key ? loaded.total : 0;
+  const loading = isFetching;
 
   return (
     <div>
@@ -65,7 +60,7 @@ export default function QuestionList({ scope, allowTypeFilter = false }) {
         </div>
       </div>
 
-      {error && <ErrorBox error={error} onRetry={() => load(0)} />}
+      {error && <ErrorBox error={error} onRetry={refetch} />}
       {!error && !loading && items.length === 0 && <Empty>No questions match these filters.</Empty>}
 
       {items.length > 0 && (
@@ -91,7 +86,7 @@ export default function QuestionList({ scope, allowTypeFilter = false }) {
 
       {loading && <Loading />}
       {!loading && !error && items.length < total && (
-        <button className="btn block" onClick={() => load(items.length)}>
+        <button className="btn block" onClick={() => setPager({ key, offset: items.length })}>
           Load more
         </button>
       )}

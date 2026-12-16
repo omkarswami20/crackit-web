@@ -1,7 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { api } from '../api/index.js';
-import { useAsync } from '../hooks/useAsync.js';
+import {
+  useGetQuestionQuery,
+  useGetQuestionsQuery,
+  useLazyGetAnswerQuery,
+  useLazyGetHintQuery,
+  useReviewMutation,
+  useSubmitMutation,
+} from '../api/apiSlice.js';
 import { runTests } from '../hooks/runTests.js';
 import { Markdown } from '../lib/markdown.jsx';
 import { TYPE_META } from '../lib/meta.js';
@@ -24,13 +30,15 @@ const RATINGS = [
 
 // After the answer is shown, the user rates how well they knew it. The server schedules the next review.
 function RateRecall({ id }) {
+  const [review] = useReviewMutation();
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
   async function rate(rating) {
     setError(null);
     try {
-      setResult(await api.review(id, rating));
+      // Saving a rating also refreshes the cached daily plan and progress.
+      setResult(await review({ id, rating }).unwrap());
     } catch (e) {
       setError(e);
     }
@@ -59,6 +67,7 @@ function RateRecall({ id }) {
 }
 
 function TheoryQuestion({ q }) {
+  const [fetchAnswer] = useLazyGetAnswerQuery();
   const [answer, setAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -67,7 +76,7 @@ function TheoryQuestion({ q }) {
     setBusy(true);
     setError(null);
     try {
-      setAnswer(await api.answer(q.id));
+      setAnswer(await fetchAnswer(q.id).unwrap());
     } catch (e) {
       setError(e);
     } finally {
@@ -123,6 +132,9 @@ function TheoryQuestion({ q }) {
 // ---------- coding ----------
 
 function CodingQuestion({ q }) {
+  const [submitCode] = useSubmitMutation();
+  const [fetchHint] = useLazyGetHintQuery();
+  const [fetchAnswer] = useLazyGetAnswerQuery();
   const draftKey = `ip.draft.${q.id}`;
   const [code, setCode] = useState(() => localStorage.getItem(draftKey) ?? q.starterCode);
   const [outcome, setOutcome] = useState(null);
@@ -154,7 +166,7 @@ function CodingQuestion({ q }) {
     setGrading(true);
     setNotice('');
     try {
-      setGraded(await api.submit(q.id, codeRef.current));
+      setGraded(await submitCode({ id: q.id, code: codeRef.current }).unwrap());
     } catch (e) {
       setNotice(e.message);
     } finally {
@@ -165,7 +177,7 @@ function CodingQuestion({ q }) {
   async function nextHint() {
     setNotice('');
     try {
-      const h = await api.hint(q.id, hints.length + 1);
+      const h = await fetchHint({ id: q.id, n: hints.length + 1 }).unwrap();
       setHints((list) => [...list, h]);
     } catch (e) {
       setNotice(e.message);
@@ -176,7 +188,7 @@ function CodingQuestion({ q }) {
     if (!window.confirm('Try it yourself first. Show the solution now?')) return;
     setNotice('');
     try {
-      setSolution(await api.answer(q.id));
+      setSolution(await fetchAnswer(q.id).unwrap());
     } catch (e) {
       setNotice(e.message);
     }
@@ -281,24 +293,19 @@ export default function QuestionPage() {
   const scope = Object.fromEntries(search.entries());
   const scopeKey = search.toString();
 
-  const question = useAsync(() => api.question(id), [id]);
-  const neighbours = useAsync(
-    async () => {
-      const { items } = await api.questions({ ...scope, limit: 100 });
-      const index = items.findIndex((item) => item.id === id);
-      return {
-        prev: items[index - 1]?.id,
-        next: items[index + 1]?.id,
-        position: index + 1,
-        total: items.length,
-      };
-    },
-    [id, scopeKey]
-  );
+  const question = useGetQuestionQuery(id);
+  // The list this question belongs to, for Previous / Next. Cached, so moving through a list is instant.
+  const siblings = useGetQuestionsQuery({ ...scope, limit: 100 });
+  const nav = useMemo(() => {
+    const items = siblings.data?.items;
+    if (!items) return null;
+    const index = items.findIndex((item) => item.id === id);
+    return { prev: items[index - 1]?.id, next: items[index + 1]?.id, position: index + 1, total: items.length };
+  }, [siblings.data, id]);
 
   // Remember the last question for the dashboard's "Continue" button.
   useEffect(() => {
-    if (question.data) {
+    if (question.data?.question) {
       localStorage.setItem(
         'ip.last',
         JSON.stringify({ title: question.data.question.title, path: `/question/${id}?${scopeKey}` })
@@ -306,11 +313,10 @@ export default function QuestionPage() {
     }
   }, [question.data, id, scopeKey]);
 
-  if (question.loading) return <Loading />;
-  if (question.error) return <ErrorBox error={question.error} onRetry={question.reload} />;
+  if (question.isLoading) return <Loading />;
+  if (question.error) return <ErrorBox error={question.error} onRetry={question.refetch} />;
 
   const q = question.data.question;
-  const nav = neighbours.data;
   const to = (target) => `/question/${target}?${scopeKey}`;
   const backTo = scope.topic ? `/track/${scope.track}/${scope.topic}` : scope.type ? `/practice/${scope.type}` : '/';
 

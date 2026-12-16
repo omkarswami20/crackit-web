@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
-import { api } from '../api/index.js';
+import { useGetProgressSummaryQuery, useGetTracksQuery } from '../api/apiSlice.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useAsync } from '../hooks/useAsync.js';
 import { TYPE_META, TYPES } from '../lib/meta.js';
 import { Badge, ErrorBox, Loading } from '../components/ui.jsx';
 
@@ -15,15 +14,15 @@ function lastVisited() {
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { data, error, loading, reload } = useAsync(async () => {
-    const [tracks, progress] = await Promise.all([api.tracks(), api.progressSummary().catch(() => null)]);
-    return { ...tracks, progress };
-  }, []);
+  const tracksQuery = useGetTracksQuery();
+  // Progress is a bonus: if it fails the dashboard still shows the tracks.
+  const progressQuery = useGetProgressSummaryQuery(undefined, { refetchOnMountOrArgChange: true });
 
-  if (loading) return <Loading label="Loading your tracks..." />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  if (tracksQuery.isLoading) return <Loading label="Loading your tracks..." />;
+  if (tracksQuery.error) return <ErrorBox error={tracksQuery.error} onRetry={tracksQuery.refetch} />;
 
-  const { tracks, progress } = data;
+  const { tracks } = tracksQuery.data;
+  const progress = progressQuery.data ?? null;
   const doneBySlug = Object.fromEntries((progress?.tracks ?? []).map((t) => [t.slug, t.done]));
   const totals = TYPES.reduce(
     (sum, type) => ({ ...sum, [type]: tracks.reduce((n, t) => n + (t.questions.byType[type] ?? 0), 0) }),

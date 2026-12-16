@@ -1,15 +1,14 @@
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api/index.js';
-import { useAsync } from '../hooks/useAsync.js';
+import { useGetTrackQuery } from '../api/apiSlice.js';
 import { Badge, ErrorBox, Loading } from '../components/ui.jsx';
 import { TYPE_META } from '../lib/meta.js';
 
 export default function TrackPage() {
   const { slug } = useParams();
-  const { data, error, loading, reload } = useAsync(() => api.track(slug), [slug]);
+  const { data, error, isLoading, refetch } = useGetTrackQuery(slug);
 
-  if (loading) return <Loading />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  if (isLoading) return <Loading />;
+  if (error) return <ErrorBox error={error} onRetry={refetch} />;
   const { track } = data;
 
   return (

@@ -14,7 +14,9 @@ export function Loading({ label = 'Loading...' }) {
 }
 
 export function ErrorBox({ error, onRetry }) {
-  const message = error instanceof ApiError ? error.message : 'Something went wrong.';
+  // Errors are an ApiError or the plain { status, message } object RTK Query returns.
+  const known = error instanceof ApiError || typeof error?.status === 'number';
+  const message = known && error.message ? error.message : 'Something went wrong.';
   return (
     <div className="card error" role="alert">
       <h2>Could not load this</h2>

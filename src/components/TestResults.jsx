@@ -31,7 +31,7 @@ export default function TestResults({ outcome, functionName }) {
       </div>
       <ul className="tests">
         {results.map((r, i) => (
-          <li key={i} className={r.passed ? 'ok' : 'bad'}>
+          <li key={i} className={r.passed ? 'ok' : 'bad'} style={{ '--i': i }}>
             <strong>{r.passed ? 'PASS' : 'FAIL'}</strong>{' '}
             <code>
               {functionName}({r.input.map(show).join(', ')})

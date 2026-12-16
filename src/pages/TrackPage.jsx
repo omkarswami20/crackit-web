@@ -19,8 +19,8 @@ export default function TrackPage() {
       <h1>{track.title}</h1>
       <p className="muted">{track.description}</p>
       <div className="grid">
-        {track.topics.map((topic) => (
-          <Link key={topic.id} to={`/track/${track.slug}/${topic.slug}`} className="card link">
+        {track.topics.map((topic, i) => (
+          <Link key={topic.id} to={`/track/${track.slug}/${topic.slug}`} className="card link" style={{ '--i': i }}>
             <h3>{topic.title}</h3>
             <p className="muted">{topic.description}</p>
             <p>

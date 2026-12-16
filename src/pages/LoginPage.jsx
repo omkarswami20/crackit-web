@@ -31,6 +31,9 @@ export default function LoginPage() {
   return (
     <div className="auth">
       <div className="card auth-card">
+        <div className="logo-big" aria-hidden="true">
+          {'</>'}
+        </div>
         <h1>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
         <p className="muted">Crackit: practice coding, concepts and full forms until the interview feels easy.</p>
         <form onSubmit={submit} noValidate>

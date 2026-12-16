@@ -13,6 +13,7 @@ import { Markdown } from '../lib/markdown.jsx';
 import { TYPE_META } from '../lib/meta.js';
 import { Badge, ErrorBox, Loading } from '../components/ui.jsx';
 import TestResults from '../components/TestResults.jsx';
+import Confetti from '../components/Confetti.jsx';
 
 // The editor is large, so it loads only when a coding question is opened.
 const CodeEditor = lazy(() => import('../components/CodeEditor.jsx'));
@@ -166,7 +167,8 @@ function CodingQuestion({ q }) {
     setGrading(true);
     setNotice('');
     try {
-      setGraded(await submitCode({ id: q.id, code: codeRef.current }).unwrap());
+      // `at` makes every submit a new result, so the confetti plays again on a repeat pass.
+      setGraded({ ...(await submitCode({ id: q.id, code: codeRef.current }).unwrap()), at: Date.now() });
     } catch (e) {
       setNotice(e.message);
     } finally {
@@ -248,6 +250,7 @@ function CodingQuestion({ q }) {
 
         <TestResults outcome={outcome} functionName={q.functionName} />
 
+        {graded?.passed && !graded.error && <Confetti key={graded.at} />}
         {graded && (
           <div className={`result ${graded.passed ? 'pass' : 'fail'}`} role="status">
             {graded.error

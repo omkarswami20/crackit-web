@@ -69,8 +69,8 @@ export default function QuestionList({ scope, allowTypeFilter = false }) {
             Showing {items.length} of {total}
           </p>
           <ul className="qlist">
-            {items.map((q) => (
-              <li key={q.id}>
+            {items.map((q, i) => (
+              <li key={q.id} style={{ '--i': i % PAGE }}>
                 <Link to={`/question/${q.id}?${context}`}>
                   <span className="qtitle">{q.title}</span>
                   <span className="qmeta">

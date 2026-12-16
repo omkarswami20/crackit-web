@@ -4,6 +4,9 @@ import { Provider } from 'react-redux';
 import App from './App.jsx';
 import { store } from './store.js';
 import './styles.css';
+import { trackSpotlight } from './lib/spotlight.js';
+
+trackSpotlight();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

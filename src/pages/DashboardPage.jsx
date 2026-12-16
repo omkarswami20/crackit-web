@@ -55,8 +55,8 @@ export default function DashboardPage() {
 
       <h2 className="section-title">Practice by type</h2>
       <div className="tiles">
-        {TYPES.map((type) => (
-          <Link key={type} to={`/practice/${type}`} className="tile">
+        {TYPES.map((type, i) => (
+          <Link key={type} to={`/practice/${type}`} className="tile" style={{ '--i': i }}>
             <span className="tile-icon" aria-hidden="true">
               {TYPE_META[type].icon}
             </span>
@@ -69,8 +69,8 @@ export default function DashboardPage() {
 
       <h2 className="section-title">Study tracks</h2>
       <div className="grid">
-        {tracks.map((track) => (
-          <Link key={track.id} to={`/track/${track.slug}`} className="card link">
+        {tracks.map((track, i) => (
+          <Link key={track.id} to={`/track/${track.slug}`} className="card link" style={{ '--i': i }}>
             <h3>{track.title}</h3>
             <p className="muted">{track.description}</p>
             <p>

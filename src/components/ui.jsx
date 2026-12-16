@@ -6,10 +6,16 @@ export function Badge({ children, tone = '' }) {
 
 export function Loading({ label = 'Loading...' }) {
   return (
-    <div className="loading" role="status" aria-live="polite">
-      <span className="spinner" aria-hidden="true" />
-      {label}
-    </div>
+    <>
+      <div className="loading" role="status" aria-live="polite">
+        <span className="spinner" aria-hidden="true" />
+        {label}
+      </div>
+      <div className="skeletons" aria-hidden="true">
+        <div className="skeleton" />
+        <div className="skeleton" />
+      </div>
+    </>
   );
 }
 

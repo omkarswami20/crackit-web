@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom';
 import { useGetDailyPlanQuery } from '../api/apiSlice.js';
 import { Badge, Empty, ErrorBox, Loading } from '../components/ui.jsx';
 
-function Item({ q }) {
+function Item({ q, i = 0 }) {
   return (
-    <li>
+    <li style={{ '--i': i }}>
       <Link to={`/question/${q.id}`}>
         <span className="qtitle">{q.title}</span>
         <span className="qmeta">
@@ -39,14 +39,14 @@ export default function TodayPage() {
       {reviews.length === 0 ? (
         <Empty>Nothing due. New cards you rate will come back here on schedule.</Empty>
       ) : (
-        <ul className="qlist">{reviews.map((q) => <Item key={q.id} q={q} />)}</ul>
+        <ul className="qlist">{reviews.map((q, i) => <Item key={q.id} q={q} i={i} />)}</ul>
       )}
 
       <h2 className="section-title">New today ({newItems.length})</h2>
       {newItems.length === 0 ? (
         <Empty>You have opened every question. Great work.</Empty>
       ) : (
-        <ul className="qlist">{newItems.map((q) => <Item key={q.id} q={q} />)}</ul>
+        <ul className="qlist">{newItems.map((q, i) => <Item key={q.id} q={q} i={i} />)}</ul>
       )}
     </div>
   );

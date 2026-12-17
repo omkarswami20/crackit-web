@@ -8,8 +8,8 @@ const PAGE = 30;
 
 // Lists questions for a fixed scope (track/topic/type) with difficulty and type filters
 // and "load more" paging. Every filter change starts a fresh request.
-export default function QuestionList({ scope, allowTypeFilter = false }) {
-  const [type, setType] = useState(scope.type ?? '');
+export default function QuestionList({ scope, allowTypeFilter = false, initialType = '' }) {
+  const [type, setType] = useState(scope.type ?? initialType);
   const [difficulty, setDifficulty] = useState('');
   const filters = { ...scope, ...(type && { type }), ...(difficulty && { difficulty }) };
   const key = JSON.stringify(filters);

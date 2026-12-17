@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeStore } from '../store.js';
 import QuestionList from './QuestionList.jsx';
 import DashboardPage from '../pages/DashboardPage.jsx';
+import { PracticePage } from '../pages/ListPages.jsx';
+import { Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -136,5 +138,67 @@ describe('Dashboard with RTK Query', () => {
     expect(container.textContent).toContain('DSA');
     expect(container.textContent).not.toContain('Streak');
     expect(container.querySelector('.error')).toBeNull();
+  });
+});
+
+describe('Practice page grouped by topic', () => {
+  const track = (slug, title, byType) => ({ id: slug, slug, title, description: '', topicCount: 2, questions: { total: 9, byType } });
+  const detail = (slug, topics) => ({
+    track: { id: slug, slug, title: slug, description: '', topics: topics.map(([s, n]) => ({ id: `${slug}--${s}`, slug: s, title: `Topic ${s}`, description: '', questions: { byType: n } })) },
+  });
+
+
+  it('shows one section per track and only the topics that have that type, linking with the type', async () => {
+    fakeServer((p) => {
+      if (p.pathname === '/api/v1/tracks') {
+        return { body: { tracks: [track('node', 'Node.js', { concept: 5, coding: 1 }), track('dsa', 'DSA', { coding: 9 }), track('sql', 'SQL', { concept: 2 })] } };
+      }
+      if (p.pathname === '/api/v1/tracks/node') return { body: detail('node', [['core', { concept: 5 }], ['tools', { coding: 1 }]]) };
+      if (p.pathname === '/api/v1/tracks/sql') return { body: detail('sql', [['basics', { concept: 2 }]]) };
+      return { status: 404, body: { message: 'no' } };
+    });
+    await act(async () => {
+      root.render(
+        <Provider store={makeStore()}>
+          <MemoryRouter initialEntries={['/practice/concept']}>
+            <Routes>
+              <Route path="/practice/:type" element={<PracticePage />} />
+            </Routes>
+          </MemoryRouter>
+        </Provider>
+      );
+    });
+    await settle();
+    await settle();
+    const text = container.textContent;
+    expect(text).toContain('Node.js');
+    expect(text).toContain('SQL');
+    expect(text).not.toContain('DSA');
+    expect(text).toContain('Topic core');
+    expect(text).not.toContain('Topic tools');
+    const hrefs = [...container.querySelectorAll('a.card')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/track/node/core?type=concept', '/track/sql/basics?type=concept']);
+  });
+
+  it('the flat view is still one click away', async () => {
+    const calls = fakeServer((p) =>
+      p.pathname === '/api/v1/questions' ? { body: { items: makeItems(0, 2), total: 2 } } : { body: { tracks: [] } }
+    );
+    await act(async () => {
+      root.render(
+        <Provider store={makeStore()}>
+          <MemoryRouter initialEntries={['/practice/concept']}>
+            <Routes>
+              <Route path="/practice/:type" element={<PracticePage />} />
+            </Routes>
+          </MemoryRouter>
+        </Provider>
+      );
+    });
+    await settle();
+    await click(button('All in one list'));
+    await settle();
+    expect(titles()).toEqual(['Question 0', 'Question 1']);
+    expect(calls.some((c) => c.includes('/questions?') && c.includes('type=concept'))).toBe(true);
   });
 });

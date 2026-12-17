@@ -1,25 +1,14 @@
 # Crackit Web: next steps (handoff)
 
-Written: 2026-12-17 (end of day). Read `docs/STATUS.md` first. The API repo has the full plan and the owner's rules: https://github.com/omkarswami20/Crackit (`docs/NEXT_STEPS.md`).
+Written: 2026-12-17, updated 2026-12-18. Read `docs/STATUS.md` first. The API repo has the full plan and the owner's rules: https://github.com/omkarswami20/Crackit (`docs/NEXT_STEPS.md`).
 
 ## Pending, in order
 
-### 1. Unblock login on the live site
-The site https://crackit-web-alpha.vercel.app shows "Cannot reach the server" at login because the API does not allow its origin yet. That is the browser blocking the response (CORS), not a frontend bug.
+### 1. Login (done)
+CORS is fixed and login works on the live site.
 
-On Render, open the `crackit-api` service, Environment, and set `CORS_ORIGINS` to (no spaces, no trailing slash):
-
-```
-https://crackit-web-alpha.vercel.app,http://localhost:5050,http://127.0.0.1:5050
-```
-
-Save, wait until Live, then log in again. Verify the header with:
-
-```
-curl -i -X OPTIONS -H "Origin: https://crackit-web-alpha.vercel.app" -H "Access-Control-Request-Method: POST" https://crackit-api-txea.onrender.com/api/v1/auth/login
-```
-
-It must include `access-control-allow-origin: https://crackit-web-alpha.vercel.app`.
+### 1b. After any content change in the API repo
+The frontend only draws what the API returns. New questions or interview answers show up after the API is redeployed on Render and `npm run seed` has been run in the API repo (it writes to the production database).
 
 ### 2. Check the live site
 Register or log in, open a track and a coding question, press Run tests and Submit, rate a flashcard, open the Today page. The first request can take up to a minute while Render wakes up.

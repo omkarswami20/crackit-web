@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  parseAnswer,
   parseDailyPlan,
   parseGrade,
   parseProgressSummary,
@@ -45,6 +46,39 @@ describe('question parsers', () => {
     expect(parseGrade({ error: 'timeout' })).toMatchObject({ passed: false, passedCount: 0, total: 0, error: 'timeout' });
     expect(parseReview({}).intervalDays).toBe(0);
     expect(parseReview({ intervalDays: 3 }).intervalDays).toBe(3);
+  });
+});
+
+describe('answer parser', () => {
+  const interview = {
+    say: 'REST is a style.',
+    hinglish: 'REST ek tarika hai.',
+    basics: ['Resource: a thing', '', 5],
+    followUps: [{ q: 'Q?', a: 'A.' }, { q: 'no answer' }],
+    avoid: ['Do not say X'],
+  };
+
+  it('keeps a complete interview block and drops malformed entries', () => {
+    const { interview: out } = parseAnswer({ shortAnswer: 's', interview });
+    expect(out.say).toBe('REST is a style.');
+    expect(out.basics).toEqual(['Resource: a thing']);
+    expect(out.followUps).toEqual([{ q: 'Q?', a: 'A.' }]);
+    expect(out.avoid).toEqual(['Do not say X']);
+  });
+
+  it('older content without an interview block gives null, and keeps the old fields', () => {
+    expect(parseAnswer({ shortAnswer: 's', answer: 'a' })).toMatchObject({ interview: null, shortAnswer: 's', answer: 'a' });
+    expect(parseAnswer({ interview: { hinglish: 'x' } }).interview).toBeNull();
+  });
+
+  it('a flashcard block (say and hinglish only) gets empty lists', () => {
+    expect(parseAnswer({ interview: { say: 'a', hinglish: 'b' } }).interview).toEqual({
+      say: 'a',
+      hinglish: 'b',
+      basics: [],
+      followUps: [],
+      avoid: [],
+    });
   });
 });
 

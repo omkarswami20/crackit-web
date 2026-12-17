@@ -1,6 +1,7 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { client } from './index.js';
 import {
+  parseAnswer,
   parseDailyPlan,
   parseGrade,
   parseProgressSummary,
@@ -53,7 +54,10 @@ export const apiSlice = createApi({
     }),
     getQuestion: build.query({ query: (id) => ({ url: `/api/v1/questions/${id}` }), transformResponse: parseQuestion }),
     getHint: build.query({ query: ({ id, n }) => ({ url: `/api/v1/questions/${id}/hints/${n}` }) }),
-    getAnswer: build.query({ query: (id) => ({ url: `/api/v1/questions/${id}/answer` }) }),
+    getAnswer: build.query({
+      query: (id) => ({ url: `/api/v1/questions/${id}/answer` }),
+      transformResponse: parseAnswer,
+    }),
 
     // ---- progress ----
     getProgressSummary: build.query({

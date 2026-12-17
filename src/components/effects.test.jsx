@@ -5,40 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Confetti from './Confetti.jsx';
 import { Loading } from './ui.jsx';
 import TestResults from './TestResults.jsx';
-import { trackSpotlight } from '../lib/spotlight.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-describe('cursor spotlight', () => {
-  let card;
-  let stop;
-  beforeEach(() => {
-    document.body.innerHTML = '<a class="card link" id="c"><span id="inner">Track</span></a><p id="plain">x</p>';
-    card = document.getElementById('c');
-    card.getBoundingClientRect = () => ({ left: 100, top: 50, width: 200, height: 100 });
-    stop = trackSpotlight();
-  });
-  afterEach(() => stop());
-
-  it('writes the pointer position (relative to the card) into CSS variables', () => {
-    const event = new MouseEvent('pointermove', { bubbles: true, clientX: 160, clientY: 90 });
-    document.getElementById('inner').dispatchEvent(event);
-    expect(card.style.getPropertyValue('--mx')).toBe('60px');
-    expect(card.style.getPropertyValue('--my')).toBe('40px');
-  });
-
-  it('ignores the pointer over non-card elements', () => {
-    document.getElementById('plain').dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5 }));
-    expect(card.style.getPropertyValue('--mx')).toBe('');
-  });
-
-  it('stops listening after cleanup', () => {
-    stop();
-    document.getElementById('inner').dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 160, clientY: 90 }));
-    expect(card.style.getPropertyValue('--mx')).toBe('');
-    stop = trackSpotlight(); // so afterEach has something to clean
-  });
-});
 
 describe('confetti', () => {
   it('renders the pieces, hidden from screen readers', () => {

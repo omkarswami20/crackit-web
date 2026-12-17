@@ -3,10 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import App from './App.jsx';
 import { store } from './store.js';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
-import { trackSpotlight } from './lib/spotlight.js';
-
-trackSpotlight();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

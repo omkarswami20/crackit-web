@@ -14,6 +14,7 @@ import { TYPE_META } from '../lib/meta.js';
 import { Badge, ErrorBox, Loading } from '../components/ui.jsx';
 import TestResults from '../components/TestResults.jsx';
 import Confetti from '../components/Confetti.jsx';
+import InterviewAnswer from '../components/InterviewAnswer.jsx';
 
 // The editor is large, so it loads only when a coding question is opened.
 const CodeEditor = lazy(() => import('../components/CodeEditor.jsx'));
@@ -89,14 +90,20 @@ function TheoryQuestion({ q }) {
     <div>
       {!answer && (
         <>
-          <p className="muted">Try to answer out loud first, then check.</p>
+          <p className="muted">Say your answer out loud first, then check how you did.</p>
           <button className="btn primary" onClick={reveal} disabled={busy}>
             {busy ? 'Loading...' : 'Show answer'}
           </button>
         </>
       )}
       {error && <ErrorBox error={error} onRetry={reveal} />}
-      {answer && (
+      {answer?.interview && (
+        <>
+          <InterviewAnswer type={q.type} answer={answer} />
+          <RateRecall id={q.id} />
+        </>
+      )}
+      {answer && !answer.interview && (
         <div className="answer">
           <p className="short">{answer.shortAnswer}</p>
           {answer.answer && (
@@ -324,7 +331,7 @@ export default function QuestionPage() {
   const backTo = scope.topic ? `/track/${scope.track}/${scope.topic}` : scope.type ? `/practice/${scope.type}` : '/';
 
   return (
-    <div>
+    <div className={q.type === 'coding' ? '' : 'reading'}>
       <p className="crumbs">
         <Link to={backTo}>&larr; Back to list</Link>
         {nav && nav.position > 0 && (

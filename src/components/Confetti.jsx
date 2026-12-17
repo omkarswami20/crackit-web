@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-const COLORS = ['#7aa8ff', '#b392ff', '#4fe3c1', '#fbbf24', '#ff7a86', '#3ddc9d'];
+const COLORS = ['#7b97ff', '#4ade80', '#fbbf24', '#f87171', '#e9ebef'];
 
 // A short burst of falling pieces when every test passes. Purely decorative (aria-hidden).
 // The pieces are spread with a fixed formula, so the same render always looks the same.

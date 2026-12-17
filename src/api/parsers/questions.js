@@ -29,3 +29,22 @@ export const parseGrade = (data) => ({
 
 // POST /questions/:id/review
 export const parseReview = (data) => ({ ...data, intervalDays: data?.intervalDays ?? 0 });
+
+// GET /questions/:id/answer. The interview block is optional: older content has none.
+const list = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item.trim()) : []);
+export const parseAnswer = (data) => {
+  const raw = data?.interview;
+  const hasInterview = raw && typeof raw.say === 'string' && raw.say.trim();
+  return {
+    ...data,
+    interview: hasInterview
+      ? {
+          say: raw.say,
+          hinglish: typeof raw.hinglish === 'string' ? raw.hinglish : '',
+          basics: list(raw.basics),
+          followUps: (Array.isArray(raw.followUps) ? raw.followUps : []).filter((f) => f?.q && f?.a),
+          avoid: list(raw.avoid),
+        }
+      : null,
+  };
+};

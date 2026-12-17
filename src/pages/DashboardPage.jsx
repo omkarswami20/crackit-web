@@ -35,7 +35,7 @@ export default function DashboardPage() {
       <section className="hero">
         <p className="eyebrow">Hi {user?.name?.split(' ')[0]}</p>
         <h1>
-          Practice <span className="gradient">by typing it yourself</span>
+          Practice, then say it like you mean it
         </h1>
         <p className="muted">Pick a way to practice, or open a track below.</p>
         {progress && (
